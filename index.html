@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng Đo chiều cao cột cờ - Giao diện chia đôi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax for LaTeX Rendering -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body { background-color: #f8fafc; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        canvas { touch-action: none; cursor: crosshair; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        /* Tùy chỉnh thanh cuộn cho gọn gàng */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-slate-50 h-screen w-full flex flex-col lg:flex-row overflow-hidden font-sans text-slate-800">
+    
+    <!-- BẢNG ĐIỀU KHIỂN (Trái trên Desktop, Dưới trên Mobile) -->
+    <div class="order-2 lg:order-1 w-full lg:w-[420px] h-[50vh] lg:h-full bg-white shadow-[4px_0_24px_rgba(0,0,0,0.03)] z-10 flex flex-col">
+        <!-- Tiêu đề -->
+        <div class="px-8 pt-8 pb-5 border-b border-slate-100">
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Đo Cột Cờ</h1>
+            <p class="text-slate-500 text-sm mt-1 font-medium">Mô phỏng toán học tương tác</p>
+        </div>
+
+        <!-- Khu vực nhập liệu có thể cuộn -->
+        <div class="flex-1 overflow-y-auto p-8 flex flex-col gap-8">
+            <div class="space-y-5">
+                <div class="grid grid-cols-2 gap-5">
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Góc α₁ (°)</label>
+                        <input type="number" id="inA1" value="45" step="0.1" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xl font-mono rounded-xl px-4 py-3 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Góc α₂ (°)</label>
+                        <input type="number" id="inA2" value="30" step="0.1" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xl font-mono rounded-xl px-4 py-3 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all">
+                    </div>
+                </div>
+                
+                <div class="space-y-2">
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Khoảng cách CD (m)</label>
+                    <input type="number" id="inCD" value="10" step="0.1" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xl font-mono rounded-xl px-4 py-3 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all">
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Chiều cao giác kế h (m)</label>
+                    <input type="number" id="inH" value="1.5" step="0.1" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xl font-mono rounded-xl px-4 py-3 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all">
+                </div>
+
+                <div id="warning" class="hidden text-red-600 text-sm font-medium bg-red-50 p-3 rounded-xl border border-red-100 flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    Góc α₁ phải lớn hơn α₂
+                </div>
+            </div>
+
+            <button id="btnCalc" class="w-full bg-slate-900 text-white font-bold rounded-xl py-4 hover:bg-slate-800 active:scale-[0.98] transition-all shadow-[0_4px_14px_0_rgba(0,0,0,0.15)] flex justify-center items-center">
+                TÍNH CHIỀU CAO
+            </button>
+
+            <!-- Vùng Hiển Thị Kết Quả Tối Giản -->
+            <div id="resArea" class="hidden flex-1 border-t border-slate-100 pt-6 animate-fade-in">
+                <div class="space-y-4">
+                    <div class="flex justify-between items-end px-2">
+                        <span class="text-sm font-semibold text-slate-400 uppercase tracking-widest">Chiều cao AE</span>
+                        <div class="text-xl font-bold text-slate-600 font-mono"><span id="outAE">0.00</span> <span class="text-sm text-slate-400">m</span></div>
+                    </div>
+                    <div class="flex justify-between items-center bg-blue-50/50 p-5 rounded-2xl border border-blue-100/50">
+                        <span class="text-sm font-extrabold text-blue-900 uppercase tracking-widest">Tổng AB</span>
+                        <div class="text-4xl font-black text-blue-600 font-mono tracking-tighter"><span id="outAB">0.00</span><span class="text-xl text-blue-400 ml-1 font-bold">m</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KHU VỰC MÔ PHỎNG (Phải trên Desktop, Trên cùng trên Mobile) -->
+    <div class="order-1 lg:order-2 flex-1 relative w-full h-[50vh] lg:h-full bg-[#f8fafc] overflow-hidden" id="canvasContainer">
+        <!-- Nền caro tinh tế -->
+        <div class="absolute inset-0 pointer-events-none opacity-[0.03]" style="background-image: radial-gradient(#000 1px, transparent 1px); background-size: 24px 24px;"></div>
+        
+        <canvas id="simCanvas" class="absolute inset-0 w-full h-full object-contain"></canvas>
+        
+        <!-- Chú giải siêu nhỏ -->
+        <div class="absolute bottom-6 right-6 flex items-center space-x-4 bg-white/90 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-sm border border-slate-200/50 text-xs font-bold text-slate-500 tracking-wide">
+            <div class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-red-500 mr-2 shadow-sm"></span> C (Giác kế 1)</div>
+            <div class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 mr-2 shadow-sm"></span> D (Giác kế 2)</div>
+        </div>
+
+        <div class="absolute top-6 left-6 bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 border border-slate-200/50 pointer-events-none uppercase tracking-widest shadow-sm">
+            Kéo thả điểm để tương tác
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+        
+        const inA1 = document.getElementById('inA1');
+        const inA2 = document.getElementById('inA2');
+        const inCD = document.getElementById('inCD');
+        const inH = document.getElementById('inH');
+        const btnCalc = document.getElementById('btnCalc');
+        
+        const resArea = document.getElementById('resArea');
+        const outAE = document.getElementById('outAE');
+        const outAB = document.getElementById('outAB');
+        const warning = document.getElementById('warning');
+
+        let scale = 32; 
+        let groundY = 0;
+        let originX = 0;
+        let cw = 0, ch = 0;
+
+        let state = {
+            h: 1.5,
+            AE: 12,
+            C_dist: 12,
+            CD: 15,
+            dragging: null
+        };
+
+        function draw() {
+            // Tỉnh thức không gian: Tự động đưa hình vào giữa màn hình
+            groundY = ch * 0.85; 
+            originX = cw * (cw < 600 ? 0.2 : 0.15); 
+
+            const maxHeightMeters = state.AE + state.h + 2; 
+            const maxWidthMeters = state.C_dist + state.CD + 4; 
+            
+            const scaleY = (groundY - 40) / maxHeightMeters;
+            const scaleX = (cw - originX - 40) / maxWidthMeters;
+            scale = Math.min(scaleX, scaleY); 
+
+            ctx.resetTransform();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            
+            const hPx = state.h * scale;
+            const A_px = { x: originX, y: groundY - hPx - (state.AE * scale) };
+            const C_px = { x: originX + (state.C_dist * scale), y: groundY };
+            const D_px = { x: originX + (state.C_dist * scale) + (state.CD * scale), y: groundY };
+
+            const isMobile = cw < 600;
+            const titleFont = isMobile ? '16px' : '20px';
+
+            // Mặt đất mượt mà
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(cw, groundY);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Cột cờ
+            ctx.beginPath();
+            ctx.moveTo(originX, groundY);
+            ctx.lineTo(originX, A_px.y);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = isMobile ? 4 : 6;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Lá cờ hiện đại không viền
+            const flagW = isMobile ? 40 : 50;
+            const flagH = isMobile ? 28 : 34;
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(originX, A_px.y, flagW, flagH, [0, 6, 6, 0]);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(originX + (flagW/2), A_px.y + (flagH/2), isMobile ? 5 : 7, 0, Math.PI*2); ctx.fill();
+
+            // Giác kế (Minimal)
+            const drawInstr = (pt, color, label) => {
+                ctx.fillStyle = color;
+                // Chân đế
+                ctx.beginPath();
+                ctx.moveTo(pt.x, groundY); ctx.lineTo(pt.x-8, groundY+(isMobile?20:25));
+                ctx.moveTo(pt.x, groundY); ctx.lineTo(pt.x+8, groundY+(isMobile?20:25));
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+                // Thân máy
+                ctx.beginPath(); ctx.roundRect(pt.x - 6, groundY - hPx, 12, hPx, 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(pt.x, groundY - hPx, 10, 0, Math.PI*2); ctx.fill();
+                // Label
+                ctx.fillStyle = '#0f172a'; ctx.font = `bold 14px sans-serif`; 
+                ctx.fillText(label, pt.x - 5, groundY + (isMobile?40:45));
+            };
+
+            drawInstr(C_px, '#ef4444', 'C');
+            drawInstr(D_px, '#3b82f6', 'D');
+
+            // Đường ngắm trong suốt nhẹ
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(C_px.x, groundY - hPx); ctx.lineTo(A_px.x, A_px.y); ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)'; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(D_px.x, groundY - hPx); ctx.lineTo(A_px.x, A_px.y); ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)'; ctx.stroke();
+            
+            // Đường ngang chuẩn
+            ctx.beginPath(); ctx.moveTo(originX, groundY - hPx); ctx.lineTo(D_px.x + (isMobile?30:50), groundY - hPx); ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Điểm nhấn A, B, E
+            ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(A_px.x, A_px.y, 8, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#0f172a'; ctx.font = `bold ${titleFont} sans-serif`;
+            const xOffset = isMobile ? -25 : -30;
+            ctx.fillText("A", A_px.x + xOffset, A_px.y + 8);
+            ctx.fillText("B", originX + xOffset, groundY + 6);
+            ctx.fillText("E", originX + xOffset, groundY - hPx + 6);
+        }
+
+        function calculate() {
+            const a1 = parseFloat(inA1.value) * Math.PI / 180;
+            const a2 = parseFloat(inA2.value) * Math.PI / 180;
+            const cd = parseFloat(inCD.value);
+            const h = parseFloat(inH.value);
+
+            if (a1 <= a2 || isNaN(a1) || isNaN(a2)) {
+                warning.classList.remove('hidden');
+                resArea.classList.add('hidden');
+                return;
+            }
+            warning.classList.add('hidden');
+
+            const ae = (cd * Math.sin(a1) * Math.sin(a2)) / Math.sin(a1 - a2);
+            const ab = ae + h;
+
+            outAE.innerText = ae.toFixed(2);
+            outAB.innerText = ab.toFixed(2);
+            
+            resArea.classList.remove('hidden');
+
+            state.h = h;
+            state.CD = cd;
+            state.AE = ae;
+            state.C_dist = ae / Math.tan(a1);
+            draw();
+        }
+
+        function updateVisual() {
+            const a1 = parseFloat(inA1.value) * Math.PI / 180;
+            const a2 = parseFloat(inA2.value) * Math.PI / 180;
+            const cd = parseFloat(inCD.value);
+            const h = parseFloat(inH.value);
+
+            if (a1 > a2 && !isNaN(a1) && !isNaN(a2) && !isNaN(cd)) {
+                state.h = h;
+                state.CD = cd;
+                state.AE = (cd * Math.sin(a1) * Math.sin(a2)) / Math.sin(a1 - a2);
+                state.C_dist = state.AE / Math.tan(a1);
+                draw();
+            }
+        }
+
+        // Tương tác chạm kéo
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function startDrag(e) {
+            const p = getPos(e);
+            const hPx = state.h * scale;
+            const Cx = originX + state.C_dist * scale;
+            const Dx = Cx + state.CD * scale;
+            const Ay = groundY - hPx - (state.AE * scale);
+
+            const hitRadius = cw < 600 ? 40 : 30; 
+            
+            if (Math.hypot(p.x - Cx, p.y - (groundY - hPx)) < hitRadius) state.dragging = 'C';
+            else if (Math.hypot(p.x - Dx, p.y - (groundY - hPx)) < hitRadius) state.dragging = 'D';
+            else if (Math.hypot(p.x - originX, p.y - Ay) < hitRadius) state.dragging = 'A';
+        }
+
+        function onDrag(e) {
+            if (!state.dragging) return;
+            const p = getPos(e);
+            if (state.dragging === 'C') state.C_dist = Math.max(1, (p.x - originX) / scale);
+            else if (state.dragging === 'D') state.CD = Math.max(1, (p.x - (originX + state.C_dist * scale)) / scale);
+            else if (state.dragging === 'A') state.AE = Math.max(1, (groundY - state.h * scale - p.y) / scale);
+            
+            const a1Rad = Math.atan2(state.AE, state.C_dist);
+            const a2Rad = Math.atan2(state.AE, state.C_dist + state.CD);
+            inA1.value = (a1Rad * 180 / Math.PI).toFixed(1);
+            inA2.value = (a2Rad * 180 / Math.PI).toFixed(1);
+            inCD.value = state.CD.toFixed(1);
+            
+            draw();
+        }
+
+        canvas.addEventListener('mousedown', startDrag);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDrag(e); }, {passive: false});
+        window.addEventListener('mousemove', onDrag);
+        window.addEventListener('touchmove', (e) => { if(state.dragging) e.preventDefault(); onDrag(e); }, {passive: false});
+        window.addEventListener('mouseup', () => state.dragging = null);
+        window.addEventListener('touchend', () => state.dragging = null);
+
+        btnCalc.addEventListener('click', calculate);
+        [inA1, inA2, inCD, inH].forEach(inp => inp.addEventListener('input', updateVisual));
+
+        function resize() {
+            cw = container.clientWidth;
+            ch = container.clientHeight;
+            canvas.width = cw * window.devicePixelRatio;
+            canvas.height = ch * window.devicePixelRatio;
+            draw();
+        }
+
+        window.onload = resize;
+        window.onresize = resize;
+    </script>
+</body>
+</html>
