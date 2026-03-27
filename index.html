@@ -98,7 +98,7 @@
         </div>
 
         <div class="absolute top-6 left-6 bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 border border-slate-200/50 pointer-events-none uppercase tracking-widest shadow-sm">
-            Kéo thả điểm để tương tác
+            Kéo thả các giác kế C, D để tương tác
         </div>
     </div>
 
@@ -211,9 +211,13 @@
             ctx.beginPath(); ctx.moveTo(originX, groundY - hPx); ctx.lineTo(D_px.x + (isMobile?30:50), groundY - hPx); ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
             ctx.setLineDash([]);
 
-            // Điểm nhấn A, B, E
-            ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(A_px.x, A_px.y, 8, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = '#0f172a'; ctx.font = `bold ${titleFont} sans-serif`;
+            // Điểm nhấn A, B, E tĩnh (loại bỏ highlight kéo thả cho điểm A)
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath(); ctx.arc(A_px.x, A_px.y, 4, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(originX, groundY, 4, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(originX, groundY - hPx, 4, 0, Math.PI*2); ctx.fill();
+
+            ctx.font = `bold ${titleFont} sans-serif`;
             const xOffset = isMobile ? -25 : -30;
             ctx.fillText("A", A_px.x + xOffset, A_px.y + 8);
             ctx.fillText("B", originX + xOffset, groundY + 6);
@@ -248,6 +252,7 @@
             draw();
         }
 
+        // Cập nhật mô hình khi giáo viên thiết lập bài toán mới từ thanh input
         function updateVisual() {
             const a1 = parseFloat(inA1.value) * Math.PI / 180;
             const a2 = parseFloat(inA2.value) * Math.PI / 180;
@@ -276,24 +281,28 @@
             const hPx = state.h * scale;
             const Cx = originX + state.C_dist * scale;
             const Dx = Cx + state.CD * scale;
-            const Ay = groundY - hPx - (state.AE * scale);
 
             const hitRadius = cw < 600 ? 40 : 30; 
             
+            // Chỉ cho phép tương tác với giác kế C và D, KHÔNG thể kéo A
             if (Math.hypot(p.x - Cx, p.y - (groundY - hPx)) < hitRadius) state.dragging = 'C';
             else if (Math.hypot(p.x - Dx, p.y - (groundY - hPx)) < hitRadius) state.dragging = 'D';
-            else if (Math.hypot(p.x - originX, p.y - Ay) < hitRadius) state.dragging = 'A';
         }
 
         function onDrag(e) {
             if (!state.dragging) return;
             const p = getPos(e);
-            if (state.dragging === 'C') state.C_dist = Math.max(1, (p.x - originX) / scale);
-            else if (state.dragging === 'D') state.CD = Math.max(1, (p.x - (originX + state.C_dist * scale)) / scale);
-            else if (state.dragging === 'A') state.AE = Math.max(1, (groundY - state.h * scale - p.y) / scale);
             
+            if (state.dragging === 'C') {
+                state.C_dist = Math.max(1, (p.x - originX) / scale);
+            } else if (state.dragging === 'D') {
+                state.CD = Math.max(1, (p.x - (originX + state.C_dist * scale)) / scale);
+            }
+            
+            // Tính toán và cập nhật ngược lại góc đo dựa trên vị trí giác kế và đỉnh cờ CỐ ĐỊNH
             const a1Rad = Math.atan2(state.AE, state.C_dist);
             const a2Rad = Math.atan2(state.AE, state.C_dist + state.CD);
+            
             inA1.value = (a1Rad * 180 / Math.PI).toFixed(1);
             inA2.value = (a2Rad * 180 / Math.PI).toFixed(1);
             inCD.value = state.CD.toFixed(1);
